@@ -24,6 +24,8 @@ export default defineConfig({
       workbox: {
         // Solo la app se guarda para usarla sin conexión; los datos viajan a Supabase.
         navigateFallback: '/index.html',
+        // Las direcciones /api/ (conector de IA) las atiende el servidor, no la app.
+        navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png}'],
       },
     }),

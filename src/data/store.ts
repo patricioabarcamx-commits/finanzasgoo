@@ -5,14 +5,12 @@
 // con la última versión confirmada por el servidor. Si no hay conexión, se
 // reintenta y los cambios no se pierden.
 
-import { diffRows, emptyRows, fromRows, isEmptyDiff, toRows, type Diff, type Rows } from '../core/rows';
-import type { State } from '../core/types';
-import { normalizeState } from '../core/csv';
+import { diffRows, emptyRows, fromRows, isEmptyDiff, toRows, type Diff, type Rows } from '../core/rows.js';
+import type { State } from '../core/types.js';
+import { normalizeState } from '../core/csv.js';
+import type { Backend } from './backend.js';
 
-export interface Backend {
-  pull(): Promise<Rows>;
-  push(diff: Diff): Promise<void>;
-}
+export type { Backend };
 
 export type SyncStatus = 'local' | 'saving' | 'saved' | 'offline';
 

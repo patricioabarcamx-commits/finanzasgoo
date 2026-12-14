@@ -1,7 +1,7 @@
 // Conversión entre el estado de la app y las filas de las tablas de Supabase,
 // y cálculo de qué filas cambiaron entre dos estados.
 
-import type { State } from './types';
+import type { State } from './types.js';
 
 export interface AccountRow {
   id: string; name: string; color: string; init_balance: number;

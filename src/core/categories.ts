@@ -1,4 +1,4 @@
-import type { Category, State } from './types';
+import type { Category, State } from './types.js';
 
 export const COLORS = ['#039be5', '#33b679', '#8e24aa', '#f4511e', '#e67c73', '#f6bf26', '#3f51b5', '#616161'];
 

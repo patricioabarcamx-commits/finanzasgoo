@@ -1,7 +1,7 @@
-import { pad } from './dates';
-import { COLORS, categoryPath, uid } from './categories';
-import { isRecurring } from './ledger';
-import type { Movement, MovType, State } from './types';
+import { pad } from './dates.js';
+import { COLORS, categoryPath, uid } from './categories.js';
+import { isRecurring } from './ledger.js';
+import type { Movement, MovType, State } from './types.js';
 
 export const normalize = (x: string): string =>
   String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

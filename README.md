@@ -23,7 +23,9 @@ día se ve el saldo proyectado de cada cuenta. Funciona en computadora y teléfo
 | Carpeta | Qué hay |
 |---|---|
 | `src/core/` | Lógica sin interfaz: fechas, series recurrentes, saldos, CSV, conversión a filas. Con pruebas en `tests/`. |
-| `src/data/` | `store.ts` guarda en el dispositivo y sincroniza solo lo que cambió; `supabase.ts` habla con la base de datos. |
+| `src/data/` | `store.ts` guarda en el dispositivo y sincroniza solo lo que cambió; `backend.ts` lee y escribe las tablas. |
+| `src/server/` | Conector de IA (MCP): acciones y su descripción para Claude y ChatGPT. |
+| `api/mcp/[token].ts` | Función de Vercel que publica el conector, protegida por `MCP_TOKEN`. |
 | `src/ui/app.js` | La interfaz (calendario, vista de movimientos, diálogos). |
 | `src/main.ts` | Arranque e inicio de sesión. |
 | `supabase/migrations/` | Tablas y reglas de seguridad (RLS) de la base de datos. |
@@ -54,6 +56,30 @@ Vite + TypeScript, `@supabase/supabase-js` y `vite-plugin-pwa`.
 
 Entra a la app, crea tu cuenta y usa **Importar mis datos** con el respaldo
 `.json` del prototipo o tu CSV.
+
+### 4. Conectar Claude o ChatGPT (opcional)
+
+El conector permite decirle a la IA, por ejemplo, «acabo de pagar 500 en el
+súper con BBVA», y el movimiento aparece en el calendario. Acciones:
+ver cuentas y categorías, registrar gasto/ingreso/transferencia, consultar
+saldos (también proyectados), buscar movimientos y borrar un movimiento
+registrado por IA. Lo que registra la IA lleva la nota «Registrado por IA»; la
+IA no puede borrar movimientos capturados en la app.
+
+1. En Supabase → **Project Settings → API Keys**, copia una **secret key**
+   (`sb_secret_...`). Solo va en Vercel; nunca en la app ni en el repositorio.
+2. En Vercel → **Settings → Environment Variables**, agrega:
+   - `SUPABASE_SECRET_KEY`: la llave del paso 1.
+   - `MCP_TOKEN`: texto aleatorio de al menos 32 letras y números.
+   - `OWNER_EMAIL`: el correo con el que entras a la app.
+   - `APP_TZ` (opcional): zona horaria; por omisión `America/Mexico_City`.
+3. Vuelve a publicar (**Deployments → ⋯ → Redeploy**).
+4. La dirección del conector es `https://<tu-app>.vercel.app/api/mcp/<MCP_TOKEN>`.
+   Es una contraseña: quien la tenga puede ver y registrar movimientos.
+   - **Claude**: Configuración → Conectores → Agregar conector personalizado.
+   - **ChatGPT**: Configuración → Aplicaciones y conectores → Modo de
+     desarrollador → Crear conector (sin autenticación).
+5. Para revocar el acceso, cambia `MCP_TOKEN` en Vercel y vuelve a publicar.
 
 ## Desarrollo
 

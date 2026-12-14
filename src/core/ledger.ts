@@ -1,5 +1,5 @@
-import { lastDayOfMonth, parseYmd, ymd } from './dates';
-import type { Balances, Movement, State } from './types';
+import { lastDayOfMonth, parseYmd, ymd } from './dates.js';
+import type { Balances, Movement, State } from './types.js';
 
 export const isRecurring = (m: Pick<Movement, 'rep'>): boolean => !!m.rep && m.rep !== 'none';
 
