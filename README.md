@@ -66,6 +66,8 @@ saldos (también proyectados), buscar movimientos y borrar un movimiento
 registrado por IA. Lo que registra la IA lleva la nota «Registrado por IA»; la
 IA no puede borrar movimientos capturados en la app.
 
+1. En Supabase → **SQL Editor**, ejecuta `supabase/migrations/0002_service_role.sql`
+   (da permiso a la llave secreta sobre las tablas).
 1. En Supabase → **Project Settings → API Keys**, copia una **secret key**
    (`sb_secret_...`). Solo va en Vercel; nunca en la app ni en el repositorio.
 2. En Vercel → **Settings → Environment Variables**, agrega:
