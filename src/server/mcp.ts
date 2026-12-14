@@ -20,8 +20,14 @@ async function run(fn: () => Promise<string>): Promise<Result> {
   try {
     return { content: [{ type: 'text', text: await fn() }] };
   } catch (e) {
-    const text = e instanceof UserError ? e.message : 'No se pudo completar por un error del servidor. Intenta de nuevo en un momento.';
-    if (!(e instanceof UserError)) console.error(e);
+    let text: string;
+    if (e instanceof UserError) text = e.message;
+    else {
+      console.error(e);
+      // Solo el dueño (con el token) ve esto; ayuda a diagnosticar la configuración.
+      const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+      text = `Error del servidor: ${msg.slice(0, 300)}`;
+    }
     return { content: [{ type: 'text', text }], isError: true };
   }
 }

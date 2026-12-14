@@ -234,11 +234,11 @@ describe('protocolo MCP', () => {
     expect(bad.result.content[0].text).toContain('No existe la cuenta');
   });
 
-  it('un error inesperado no expone detalles internos', async () => {
-    backend.pull = async () => { throw new Error('clave secreta xyz'); };
+  it('un error del servidor llega como texto de diagnóstico', async () => {
+    backend.pull = async () => { throw { message: 'permission denied for table movements', code: '42501' }; };
     const r = await rpc('tools/call', { name: 'consultar_saldos', arguments: {} });
     expect(r.result.isError).toBe(true);
-    expect(r.result.content[0].text).not.toContain('xyz');
+    expect(r.result.content[0].text).toBe('Error del servidor: permission denied for table movements');
   });
 });
 

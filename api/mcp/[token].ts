@@ -36,16 +36,22 @@ async function getCtx(): Promise<Ctx> {
   const url = env('SUPABASE_URL') || env('VITE_SUPABASE_URL');
   const secret = env('SUPABASE_SECRET_KEY');
   const email = env('OWNER_EMAIL').toLowerCase();
-  if (!url || !secret || !email) throw new Error('Faltan variables de entorno del conector.');
+  const missing = [!url && 'VITE_SUPABASE_URL', !secret && 'SUPABASE_SECRET_KEY', !email && 'OWNER_EMAIL'].filter(Boolean);
+  if (missing.length) throw new Error(`Faltan variables en Vercel: ${missing.join(', ')}. Agrégalas y vuelve a publicar.`);
+  if (!/^https:\/\/[^/]+\.supabase\.co\/?$/.test(url)) throw new Error('VITE_SUPABASE_URL no parece una dirección de Supabase (https://xxxx.supabase.co).');
+  if (secret.startsWith('sb_publishable_')) throw new Error('SUPABASE_SECRET_KEY tiene la llave pública (sb_publishable_); debe ser la secreta (sb_secret_).');
   client ??= createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
   if (!ownerId) {
     for (let page = 1; !ownerId; page++) {
       const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-      if (error) throw error;
+      if (error) {
+        client = null;
+        throw new Error(`Supabase rechazó la llave SUPABASE_SECRET_KEY (${error.message}). Revisa que sea la secret key completa del mismo proyecto.`);
+      }
       ownerId = data.users.find((u) => u.email?.toLowerCase() === email)?.id ?? null;
       if (data.users.length < 1000) break;
     }
-    if (!ownerId) throw new Error('OWNER_EMAIL no corresponde a ningún usuario de Supabase.');
+    if (!ownerId) throw new Error(`OWNER_EMAIL (${email}) no corresponde a ningún usuario de Supabase. Usa el correo con el que entras a la app.`);
   }
   return { backend: supabaseBackend(client, ownerId), today: todayIn(env('APP_TZ') || 'America/Mexico_City') };
 }
