@@ -189,3 +189,11 @@ input[type=checkbox]{min-height:0;width:auto}
 .acct{margin-top:20px;display:grid;gap:4px}
 #sync.ok::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pos);margin-right:6px}
 #sync.warn{color:var(--neg)}
+
+/* Autocompletado de descripción */
+#fSug{margin:-10px 0 0;border:1px solid var(--line);border-radius:8px;max-height:232px;overflow-y:auto;box-shadow:0 2px 6px rgb(0 0 0/.12)}
+#fSug li{display:grid;gap:1px;padding:7px 12px;cursor:pointer}
+#fSug li+li{border-top:1px solid var(--line)}
+#fSug li b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fSug li span{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fSug li[aria-selected=true],#fSug li:hover{background:var(--sel)}

@@ -61,7 +61,7 @@ export function createServer(ctx: () => Promise<Ctx>): McpServer {
         descripcion: z.string().max(200).optional().describe('Concepto breve, p. ej. "Walmart".'),
         cuenta: z.string().optional().describe('Cuenta de la que sale (gasto/transferencia) o a la que entra (ingreso).'),
         cuenta_destino: z.string().optional().describe('Solo transferencias: cuenta a la que llega el dinero.'),
-        categoria: z.string().optional().describe('Categoría o subcategoría, p. ej. "Supermercado" o "Transporte › Gasolina". No aplica a transferencias.'),
+        categoria: z.string().optional().describe('Categoría o subcategoría, p. ej. "Supermercado" o "Transporte › Gasolina". Si se omite, se usa la de movimientos anteriores con la misma descripción. No aplica a transferencias.'),
         fecha: fecha.describe('AAAA-MM-DD. Por omisión, hoy.'),
         por_confirmar: z.boolean().optional().describe('true si aún no se sabe si se realizará (pago programado).'),
         aunque_se_repita: z.boolean().optional().describe('true solo si el usuario confirmó que es distinto de uno igual ya registrado.'),

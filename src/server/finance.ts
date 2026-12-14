@@ -10,6 +10,7 @@
 import type { Backend } from '../data/backend.js';
 import { categoryPath } from '../core/categories.js';
 import { normalize } from '../core/csv.js';
+import { descriptionIndex, exactMatch } from '../core/suggest.js';
 import { lastDayOfMonth, pad } from '../core/dates.js';
 import { balancesAt, occurrences, totalOf, visibleAccounts } from '../core/ledger.js';
 import { fromRows, toRows, type Diff } from '../core/rows.js';
@@ -171,6 +172,10 @@ export async function addMovement(ctx: Ctx, input: NewMovement): Promise<string>
     if (to === acc.id) throw new UserError('La cuenta de origen y la de destino son la misma.');
   } else if (input.categoria?.trim()) {
     cat = resolveCategory(S, input.categoria, type === 'in' ? 'in' : 'out').id;
+  } else if (input.descripcion?.trim()) {
+    // Sin categoría: se usa la de movimientos anteriores con la misma descripción.
+    const prev = exactMatch(descriptionIndex(S), input.descripcion)?.last;
+    if (prev && prev.type === type && S.cat.some((c) => c.id === prev.cat)) cat = prev.cat;
   }
   const desc = (input.descripcion?.trim() || (cat ? categoryPath(S, cat) : TYPE_NAME[type])).slice(0, 200);
 

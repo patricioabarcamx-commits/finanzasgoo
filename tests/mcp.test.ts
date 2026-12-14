@@ -113,6 +113,14 @@ describe('registrar movimiento', () => {
     expect(out).toContain('BBVA $14,600.00'); // 5000 - 300 + 10000 (quincena del 15) - 100
   });
 
+  it('sin categoría, usa la de movimientos anteriores con la misma descripción', async () => {
+    await addMovement(ctx(), { tipo: 'gasto', monto: 420, cuenta: 'BBVA', descripcion: 'walmart' });
+    await addMovement(ctx(), { tipo: 'gasto', monto: 30, cuenta: 'BBVA', descripcion: 'Tienda nueva' });
+    const [a, b] = state().mov.filter((m) => m.id.startsWith('ia'));
+    expect(a.cat).toBe('sup');
+    expect(b.cat).toBe('');
+  });
+
   it('evita duplicados por reintento, salvo que se confirme', async () => {
     const input = { tipo: 'gasto' as const, monto: 45, cuenta: 'Efectivo', descripcion: 'Café' };
     await addMovement(ctx(), input);

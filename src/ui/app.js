@@ -6,6 +6,7 @@ import { ymd, parseYmd as pd, addDays, dayDiff } from '../core/dates';
 import { occurrences as occ, applyEffect as effect, balancesAt } from '../core/ledger';
 import { COLORS, uid, defaultCategories } from '../core/categories';
 import { parseCSV, buildImport, applyImport, exportCSV, parseBackup } from '../core/csv';
+import { descriptionIndex, suggest, exactMatch } from '../core/suggest';
 
 export function startApp({ state, store, cloud, email, onSignOut }) {
 const $=s=>document.querySelector(s);
@@ -274,6 +275,7 @@ function openMov(id,occDate,date){
  $('#fProv').checked=!!(m&&m.prov);$('#fMemo').textContent=m&&m.note?'Nota: '+m.note:'';
  $('#fNote').textContent=m&&isRec(m)?`Se repite ${REP[m.rep]}. Al guardar o eliminar podrás elegir si aplica solo a este día o a toda la serie.`:'';
  $('#fErr').textContent=S.acc.length?'':'Primero crea una cuenta.';
+ sugIdx=null;hideSug();
  $('#dm').showModal();$('#fAmt').focus();
 }
 $('#fm').addEventListener('submit',e=>{
@@ -294,6 +296,49 @@ $('#fm').addEventListener('submit',e=>{
   if(m)Object.assign(m,data);else S.mov.push({id:uid(),skip:[],...data});goTo()});
 });
 $('#fCancel').onclick=()=>$('#dm').close();
+
+// Autocompletado: al escribir la descripción se sugieren movimientos anteriores
+// parecidos; al elegir uno se copian su tipo, categoría, cuenta y monto.
+let sugIdx=null,sugList=[],sugAct=-1;
+const descEl=$('#fDesc'),sugEl=$('#fSug');
+const accName=id=>(accBy(id)||{}).name||'';
+function hideSug(){sugEl.hidden=true;sugList=[];sugAct=-1;descEl.setAttribute('aria-expanded','false');descEl.removeAttribute('aria-activedescendant')}
+function drawSug(){
+ sugEl.innerHTML=sugList.map((g,i)=>{const m=g.last;
+  const info=m.type==='tr'?`Transferencia · ${accName(m.acc)} → ${accName(m.to)}`:`${catPath(m.cat)||'Sin categoría'} · ${accName(m.acc)}`;
+  return `<li role="option" id="fSug${i}" data-i="${i}" aria-selected="${i===sugAct}"><b>${esc(g.desc)}</b><span>${esc(info)} · ${fm(m.amount)}${g.count>1?` · ${g.count} veces`:''}</span></li>`}).join('');
+ if(sugAct>=0){descEl.setAttribute('aria-activedescendant','fSug'+sugAct);sugEl.children[sugAct].scrollIntoView({block:'nearest'})}
+}
+function showSug(){
+ sugIdx??=descriptionIndex(S);
+ sugList=suggest(sugIdx,descEl.value);sugAct=-1;
+ if(!sugList.length){hideSug();return}
+ sugEl.hidden=false;descEl.setAttribute('aria-expanded','true');drawSug();
+}
+const hasOpt=(sel,v)=>[...$(sel).options].some(o=>o.value===v);
+function applySug(g,all=true){
+ const m=g.last;descEl.value=g.desc;hideSug();
+ if(editId&&all){ // Al editar solo se copia la categoría, para no mover el movimiento de cuenta sin querer.
+  if(m.type===fType&&fType!=='tr'&&catBy(m.cat))$('#fCat').value=m.cat;return}
+ if(all){setType(m.type);if(hasOpt('#fAcc',m.acc))$('#fAcc').value=m.acc;if(m.type==='tr'&&hasOpt('#fTo',m.to))$('#fTo').value=m.to;
+  if(!$('#fAmt').value)$('#fAmt').value=m.amount}
+ if(m.type!=='tr'&&m.type===fType&&catBy(m.cat))$('#fCat').value=m.cat;
+}
+descEl.addEventListener('input',showSug);
+descEl.addEventListener('keydown',e=>{
+ if(sugEl.hidden)return;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=sugList.length;sugAct=e.key==='ArrowDown'?(sugAct+1)%n:(sugAct<=0?n-1:sugAct-1);drawSug()}
+ else if(e.key==='Enter'&&sugAct>=0){e.preventDefault();applySug(sugList[sugAct])}
+ else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideSug()}
+});
+$('#dm').addEventListener('cancel',e=>{if(!sugEl.hidden){e.preventDefault();hideSug()}});
+// pointerdown (y no click) para elegir antes de que el campo pierda el foco.
+sugEl.addEventListener('pointerdown',e=>{const li=e.target.closest('li[data-i]');if(!li)return;e.preventDefault();applySug(sugList[+li.dataset.i]);descEl.focus()});
+descEl.addEventListener('blur',()=>{
+ hideSug();
+ // Si escribió exactamente una descripción conocida y no eligió categoría, se pone la de siempre.
+ if(fType!=='tr'&&!$('#fCat').value){sugIdx??=descriptionIndex(S);const g=exactMatch(sugIdx,descEl.value);if(g)applySug(g,false)}
+});
 $('#fAdj').onclick=()=>{const a=$('#fAcc').value,d=$('#fDate').value;$('#dm').close();openAdj(null,a,d)};
 $('#fDel').onclick=()=>{
  const m=S.mov.find(x=>x.id===editId),occD=editOcc;$('#dm').close();if(!m)return;

@@ -97,7 +97,8 @@
  <h2 id="fmT">Nuevo movimiento</h2>
  <div class="seg" id="fType" role="group" aria-label="Tipo"><button type="button" data-t="out">Egreso</button><button type="button" data-t="in">Ingreso</button><button type="button" data-t="tr">Transferencia</button></div>
  <label>Monto<input id="fAmt" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
- <label>Descripción<input id="fDesc" maxlength="60" required></label>
+ <label>Descripción<input id="fDesc" maxlength="60" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="fSug" aria-expanded="false"></label>
+ <ul id="fSug" role="listbox" aria-label="Movimientos anteriores parecidos" hidden></ul>
  <label id="fCatW">Categoría<select id="fCat"></select></label>
  <div class="two"><label>Fecha<input id="fDate" type="date" required></label>
  <label>Repetir<select id="fRep"><option value="none">No se repite</option><option value="w">Cada semana</option><option value="2w">Cada 2 semanas</option><option value="m">Cada mes</option></select></label></div>
