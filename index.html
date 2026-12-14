@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Finanzas</title>
+<meta name="description" content="Calendario financiero: movimientos como eventos, saldo proyectado por día y varias cuentas.">
+<meta name="theme-color" content="#0b57d0">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<section id="auth" hidden>
+ <form id="authF">
+  <svg width="48" height="48" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="5" width="30" height="28" rx="5" fill="#0b57d0"/><rect x="3" y="5" width="30" height="8" rx="4" fill="#1a73e8"/><rect x="9" y="2" width="3" height="7" rx="1.5" fill="#174ea6"/><rect x="24" y="2" width="3" height="7" rx="1.5" fill="#174ea6"/><circle cx="18" cy="23" r="7" fill="#fff"/><text x="18" y="27.5" text-anchor="middle" font-size="12" font-weight="700" font-family="Roboto,sans-serif" fill="#0b57d0">$</text></svg>
+  <h1 id="authT">Entrar a Finanzas</h1>
+  <label id="authEW">Correo<input id="authE" type="email" autocomplete="email" required></label>
+  <label>Contraseña<input id="authP" type="password" autocomplete="current-password" minlength="8" required></label>
+  <p class="err" id="authErr"></p>
+  <p class="lbl" id="authMsg"></p>
+  <button class="btn pri" id="authGo">Entrar</button>
+  <button type="button" class="link" id="authMode">¿No tienes cuenta? Crea una</button>
+  <button type="button" class="link" id="authForgot">Olvidé mi contraseña</button>
+ </form>
+</section>
+<p id="boot" class="lbl">Cargando…</p>
+<div id="shell" hidden>
+
+<header>
+ <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="5" width="30" height="28" rx="5" fill="#0b57d0"/><rect x="3" y="5" width="30" height="8" rx="4" fill="#1a73e8"/><rect x="9" y="2" width="3" height="7" rx="1.5" fill="#174ea6"/><rect x="24" y="2" width="3" height="7" rx="1.5" fill="#174ea6"/><circle cx="18" cy="23" r="7" fill="#fff"/><text x="18" y="27.5" text-anchor="middle" font-size="12" font-weight="700" font-family="Roboto,sans-serif" fill="#0b57d0">$</text></svg>
+ <h1>Finanzas</h1>
+ <button class="btn" id="today">Hoy</button>
+ <button class="ico" id="prev" aria-label="Mes anterior">‹</button>
+ <button class="ico" id="next" aria-label="Mes siguiente">›</button>
+ <h2 id="month"></h2>
+ <div class="seg views" role="group" aria-label="Vista"><button id="vCal" data-v="calendario">Calendario</button><button id="vLst" data-v="movimientos">Movimientos</button></div>
+</header>
+<main id="main">
+ <aside id="side">
+  <button id="new"><b>+</b> Nuevo</button>
+  <p class="lbl">Saldo neto hoy (cuentas marcadas)</p>
+  <p class="big" id="sTot"></p>
+  <h3>Mis cuentas <button class="ico" id="addAcc" aria-label="Agregar cuenta">+</button></h3>
+  <p class="lbl">Saldo de cada cuenta al día de hoy</p>
+  <ul id="accs"></ul>
+  <button class="link" id="archT" hidden aria-expanded="false"></button>
+  <ul id="archL" hidden></ul>
+  <button class="link" id="sImp">Importar o exportar movimientos</button>
+  <div class="acct"><p class="lbl" id="sync"></p><p class="lbl" id="who"></p><button class="link" id="signOut" hidden>Cerrar sesión</button></div>
+ </aside>
+ <section id="cal" aria-label="Calendario">
+  <div class="wk"><span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span></div>
+  <div id="grid"></div>
+ </section>
+ <aside id="day" aria-live="polite">
+  <h2 id="dTitle"></h2>
+  <p class="lbl">Saldo proyectado al cierre del día</p>
+  <p class="big" id="dTot"></p>
+  <p id="dDelta" class="lbl"></p>
+  <ul id="dAcc"></ul>
+  <h3>Movimientos del día</h3>
+  <ul id="dList"></ul>
+  <div class="btns"><button class="btn" id="dAdd">+ Agregar movimiento este día</button><button class="btn" id="dAdj">Ajustar saldo de una cuenta</button></div>
+  <p id="dMin"></p>
+ </aside>
+ <section id="lst" aria-label="Movimientos">
+  <div class="filters per">
+   <label>Periodo<select id="lPer"><option value="mes">Mes seleccionado</option><option value="p30">Últimos 30 días</option><option value="n30">Próximos 30 días</option><option value="ano">Este año</option><option value="custom">Rango personalizado</option></select></label>
+   <label>Desde<input id="lFrom" type="date"></label>
+   <label>Hasta<input id="lTo" type="date"></label>
+  </div>
+  <div class="kpis">
+   <div><p class="lbl">Ingresos</p><p class="big pos" id="kIn"></p></div>
+   <div><p class="lbl">Egresos</p><p class="big neg" id="kOut"></p></div>
+   <div><p class="lbl">Neto</p><p class="big" id="kNet"></p></div>
+  </div>
+  <h3><span id="barsT">Gastos por categoría</span> <span><button class="btn" id="barsBack" hidden>← Todas</button> <button class="btn" id="mngCat">Administrar categorías</button></span></h3>
+  <ul class="bars" id="bars"></ul>
+  <div class="filters">
+   <input id="lQ" type="search" placeholder="Buscar descripción" aria-label="Buscar">
+   <select id="lType" aria-label="Tipo"><option value="">Todos los tipos</option><option value="out">Egresos</option><option value="in">Ingresos</option><option value="tr">Transferencias</option><option value="adj">Ajustes</option></select>
+   <select id="lCat" aria-label="Categoría"></select>
+   <select id="lAcc" aria-label="Cuenta"></select>
+   <select id="lSort" aria-label="Ordenar"><option value="da">Fecha, más antiguos</option><option value="dd">Fecha, más recientes</option><option value="ad">Monto, mayor a menor</option><option value="aa">Monto, menor a mayor</option></select>
+  </div>
+  <div class="tools"><button class="btn" id="bImp">Importar CSV</button><button class="btn" id="bExp">Exportar lo filtrado</button></div>
+  <table><thead><tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th class="amt">Monto</th></tr></thead><tbody id="lBody"></tbody></table>
+  <p class="lbl" id="lCount"></p>
+ </section>
+</main>
+
+</div>
+
+<dialog id="dm"><form id="fm">
+ <h2 id="fmT">Nuevo movimiento</h2>
+ <div class="seg" id="fType" role="group" aria-label="Tipo"><button type="button" data-t="out">Egreso</button><button type="button" data-t="in">Ingreso</button><button type="button" data-t="tr">Transferencia</button></div>
+ <label>Monto<input id="fAmt" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+ <label>Descripción<input id="fDesc" maxlength="60" required></label>
+ <label id="fCatW">Categoría<select id="fCat"></select></label>
+ <div class="two"><label>Fecha<input id="fDate" type="date" required></label>
+ <label>Repetir<select id="fRep"><option value="none">No se repite</option><option value="w">Cada semana</option><option value="2w">Cada 2 semanas</option><option value="m">Cada mes</option></select></label></div>
+ <div class="two"><label><span id="fAccL">Cuenta</span><select id="fAcc"></select></label>
+ <label id="fToW">Hacia la cuenta<select id="fTo"></select></label></div>
+ <label class="chk"><input type="checkbox" id="fProv"> Por confirmar (aún no sé si se realizó)</label>
+ <p class="lbl" id="fMemo"></p>
+ <p class="err" id="fErr"></p>
+ <p class="lbl" id="fNote"></p>
+ <button type="button" class="link" id="fAdj">¿El saldo de una cuenta no coincide? Haz un ajuste de saldo</button>
+ <div class="act"><button type="button" class="btn danger" id="fDel">Eliminar</button><span class="sp"></span><button type="button" class="btn" id="fCancel">Cancelar</button><button class="btn pri">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dq"><div>
+ <h2 id="dqT">Movimiento recurrente</h2>
+ <p class="lbl">Este movimiento se repite. ¿A cuáles aplica el cambio?</p>
+ <div class="act"><button class="btn pri" id="qOne">Solo este día</button><button class="btn" id="qAll">Toda la serie</button><button class="btn" id="qNo">Cancelar</button></div>
+</div></dialog>
+
+<dialog id="da"><form id="fa">
+ <h2 id="faT">Nueva cuenta</h2>
+ <label>Nombre<input id="aName" maxlength="40" required></label>
+ <label>Saldo inicial<input id="aInit" type="number" inputmode="decimal" step="0.01" required></label>
+ <p class="lbl">Para tarjetas de crédito, usa un saldo negativo (lo que debes).</p>
+ <div class="sw" id="aCol" role="group" aria-label="Color"></div>
+ <button type="button" class="link" id="aAdj">Ajustar el saldo de esta cuenta a una fecha</button>
+ <p class="lbl" id="aArchInfo"></p>
+ <div class="act"><button type="button" class="btn danger" id="aDel">Eliminar</button><button type="button" class="btn" id="aArch">Archivar</button><span class="sp"></span><button type="button" class="btn" id="aCancel">Cancelar</button><button class="btn pri">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dc"><div>
+ <h2>Categorías</h2>
+ <p class="lbl">Escribe un nombre y elige si es categoría principal o subcategoría dentro de otra.</p>
+ <form class="addcat" id="fc"><input id="cName" maxlength="30" placeholder="Nueva categoría o subcategoría" aria-label="Nombre" required><select id="cPar" aria-label="Ubicación"></select><select id="cKind" aria-label="Tipo de categoría"><option value="out">Egreso</option><option value="in">Ingreso</option></select><button class="btn">Agregar</button></form>
+ <ul id="catList"></ul>
+ <div class="act"><span class="sp"></span><button class="btn pri" id="cDone">Listo</button></div>
+</div></dialog>
+
+<dialog id="dj"><form id="fj">
+ <h2 id="fjT">Ajustar saldo</h2>
+ <p class="lbl">Registra la diferencia entre el saldo de la app y el real. No cuenta como ingreso ni como gasto.</p>
+ <div class="two"><label>Cuenta<select id="jAcc"></select></label><label>Fecha<input id="jDate" type="date" required></label></div>
+ <p class="calc" id="jCalc"></p>
+ <label>Saldo real en esa fecha<input id="jReal" type="number" inputmode="decimal" step="0.01" required></label>
+ <p class="calc" id="jDiff"></p>
+ <label>Nota (opcional)<input id="jDesc" maxlength="60" placeholder="Ajuste de saldo"></label>
+ <p class="err" id="jErr"></p>
+ <div class="act"><button type="button" class="btn danger" id="jDel">Eliminar</button><span class="sp"></span><button type="button" class="btn" id="jCancel">Cancelar</button><button class="btn pri">Guardar ajuste</button></div>
+</form></dialog>
+
+<dialog id="di"><div>
+ <h2>Importar movimientos</h2>
+ <p class="lbl">Acepta un respaldo completo (.json) de esta app, o un CSV con columnas de fecha e importe; opcionalmente concepto, categoría (con niveles separados por ►), tipo, cuenta y contracuenta. Si tienes un Excel, guárdalo como CSV.</p>
+ <input type="file" id="iFile" accept=".csv,.json,text/csv,text/plain,application/json">
+ <div id="iInfo"></div>
+ <p class="err" id="iErr"></p>
+ <div class="act"><span class="sp"></span><button class="btn" id="iCancel">Cancelar</button><button class="btn pri" id="iGo" disabled>Importar</button></div>
+</div></dialog>
+
+<dialog id="dx"><div>
+ <h2>Exportar movimientos</h2>
+ <p class="lbl" id="xInfo"></p>
+ <textarea id="xText" readonly aria-label="CSV exportado"></textarea>
+ <p class="lbl" id="xMsg"></p>
+ <div class="act"><span class="sp"></span><button class="btn" id="xClose">Cerrar</button><button class="btn" id="xBak">Respaldo completo (JSON)</button><button class="btn" id="xDown">Descargar</button><button class="btn pri" id="xCopy">Copiar</button></div>
+</div></dialog>
+
+<dialog id="dw"><div>
+ <h2>Bienvenido</h2>
+ <p>Para empezar, trae tus datos o crea tu primera cuenta.</p>
+ <p class="lbl">Puedes importar el respaldo (.json) del prototipo o tu historial en CSV.</p>
+ <div class="act"><button class="btn" id="wClose">Después</button><span class="sp"></span><button class="btn" id="wAcc">Crear una cuenta</button><button class="btn pri" id="wImp">Importar mis datos</button></div>
+</div></dialog>
+
+<div id="toast" hidden role="status"><span id="tMsg"></span><button id="tUndo">Deshacer</button></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
