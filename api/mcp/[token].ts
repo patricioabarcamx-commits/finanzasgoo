@@ -50,11 +50,20 @@ async function getCtx(): Promise<Ctx> {
   return { backend: supabaseBackend(client, ownerId), today: todayIn(env('APP_TZ') || 'America/Mexico_City') };
 }
 
-async function handle(request: Request): Promise<Response> {
+export async function handle(request: Request): Promise<Response> {
   const url = new URL(request.url);
   // Vercel puede entregar el token como ?token=... (ruta dinámica) o en la ruta.
   const token = url.searchParams.get('token') ?? decodeURIComponent(url.pathname.split('/').filter(Boolean).pop() ?? '');
   if (!tokenMatches(token, env('MCP_TOKEN'))) return new Response('Not found', { status: 404 });
+
+  // Sin sesiones no hay canal de avisos abierto: GET y DELETE se rechazan de
+  // inmediato (si no, la petición quedaría esperando hasta agotar el tiempo).
+  if (request.method !== 'POST') {
+    return Response.json(
+      { jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed. Conector de Finanzas activo: usa POST.' }, id: null },
+      { status: 405, headers: { allow: 'POST' } },
+    );
+  }
 
   const server = createServer(getCtx);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

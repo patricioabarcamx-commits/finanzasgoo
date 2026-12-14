@@ -1,6 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { tokenMatches } from '../api/mcp/[token]';
+import { handle, tokenMatches } from '../api/mcp/[token]';
 import { fromRows, toRows, type Diff, type Rows } from '../src/core/rows';
 import type { State } from '../src/core/types';
 import type { Backend } from '../src/data/backend';
@@ -242,3 +242,25 @@ describe('protocolo MCP', () => {
   });
 });
 
+
+describe('función de Vercel', () => {
+  const T = 'k'.repeat(40);
+  const req = (url: string, method: string, body?: unknown) =>
+    new Request(url, {
+      method,
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+  it('token incorrecto: 404; GET con token: 405 inmediato; POST: responde MCP', async () => {
+    process.env.MCP_TOKEN = T;
+    expect((await handle(req('https://x.app/api/mcp/otro', 'POST', {}))).status).toBe(404);
+    const get = await handle(req(`https://x.app/api/mcp/${T}`, 'GET'));
+    expect(get.status).toBe(405);
+    expect(await get.text()).toContain('Conector de Finanzas activo');
+    const list = await handle(req(`https://x.app/api/mcp/[token]?token=${T}`, 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }));
+    expect(list.status).toBe(200);
+    expect((await list.json()).result.tools).toHaveLength(5);
+    delete process.env.MCP_TOKEN;
+  });
+});
