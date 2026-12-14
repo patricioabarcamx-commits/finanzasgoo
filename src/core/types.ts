@@ -49,6 +49,11 @@ export interface Movement {
   ext?: string;
   /** Serie de la que se separó esta ocurrencia. */
   series?: string;
+  /**
+   * Solo ajustes ('adj'): saldo real fijado al cierre de `date`. El monto del
+   * ajuste se recalcula para que el saldo de ese día siempre sea este.
+   */
+  bal?: number;
 }
 
 export interface State {

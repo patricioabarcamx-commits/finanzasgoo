@@ -13,7 +13,7 @@ export interface CategoryRow {
 export interface MovementRow {
   id: string; type: string; amount: number; date: string; acc: string; to_acc: string | null;
   descr: string; cat: string | null; rep: string; skip: string[]; prov: boolean;
-  note: string | null; ext: string | null; series: string | null;
+  note: string | null; ext: string | null; series: string | null; bal: number | null;
 }
 export interface Rows {
   accounts: AccountRow[];
@@ -34,6 +34,7 @@ export function toRows(S: State): Rows {
       id: m.id, type: m.type, amount: m.amount, date: m.date, acc: m.acc, to_acc: m.to || null,
       descr: m.desc, cat: m.cat || null, rep: m.rep || 'none', skip: m.skip || [], prov: !!m.prov,
       note: m.note || null, ext: m.ext || null, series: m.series || null,
+      bal: m.type === 'adj' && typeof m.bal === 'number' ? m.bal : null,
     })),
   };
 }
@@ -56,6 +57,7 @@ export function fromRows(r: Rows): State {
       cat: m.cat || '', rep: (m.rep || 'none') as State['mov'][number]['rep'], skip: m.skip || [],
       ...(m.prov ? { prov: true } : {}), ...(m.note ? { note: m.note } : {}),
       ...(m.ext ? { ext: m.ext } : {}), ...(m.series ? { series: m.series } : {}),
+      ...(m.bal !== null && m.bal !== undefined ? { bal: Number(m.bal) } : {}),
     })),
   };
 }

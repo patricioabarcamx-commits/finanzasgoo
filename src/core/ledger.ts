@@ -85,3 +85,62 @@ export const totalOf = (b: Balances, ids: Iterable<string>): number => {
   for (const k of ids) t += b[k] || 0;
   return Math.round(t * 100) / 100;
 };
+
+const r2 = (n: number): number => Math.round(n * 100) / 100 || 0;
+const byDateId = (a: Movement, b: Movement): number =>
+  a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+/** Ajuste que funciona como saldo fijo (los recurrentes, si existieran, no). */
+export const isAnchor = (m: Movement): boolean => m.type === 'adj' && !isRecurring(m);
+
+/**
+ * Ajustes como saldo fijo: cada ajuste guarda el saldo real de su cuenta al
+ * cierre de su fecha (`bal`) y su monto se recalcula para llegar a él. Así,
+ * agregar o borrar movimientos anteriores cambia el monto del ajuste, no el
+ * saldo de ese día ni los posteriores.
+ *
+ * Ajustes antiguos sin `bal` se convierten conservando su monto actual (los
+ * saldos no cambian). Modifica `S` y devuelve los ids de los ajustes que
+ * cambiaron. En un mismo día, el ajuste va después de los demás movimientos.
+ */
+export function settleAdjustments(S: State): string[] {
+  const anchors = S.mov.filter(isAnchor).sort(byDateId);
+  if (!anchors.length) return [];
+  const until = anchors[anchors.length - 1].date;
+
+  // Cambios de saldo por cuenta (sin ajustes fijos), hasta el último ajuste.
+  const ev = new Map<string, [string, number][]>();
+  const add = (acc: string, d: string, v: number) => {
+    let l = ev.get(acc);
+    if (!l) ev.set(acc, (l = []));
+    l.push([d, v]);
+  };
+  for (const m of S.mov) {
+    if (isAnchor(m)) continue;
+    for (const d of occurrences(m, '0000-01-01', until)) {
+      if (m.type === 'tr') { add(m.acc, d, -m.amount); add(m.to, d, m.amount); }
+      else add(m.acc, d, m.type === 'out' ? -m.amount : m.amount);
+    }
+  }
+  for (const l of ev.values()) l.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+  const cur = new Map<string, { i: number; bal: number }>();
+  const changed: string[] = [];
+  for (const a of anchors) {
+    let c = cur.get(a.acc);
+    if (!c) cur.set(a.acc, (c = { i: 0, bal: S.acc.find((x) => x.id === a.acc)?.init ?? 0 }));
+    const l = ev.get(a.acc) ?? [];
+    while (c.i < l.length && l[c.i][0] <= a.date) c.bal += l[c.i++][1];
+    const base = r2(c.bal);
+    let touched = false;
+    if (typeof a.bal !== 'number' || !Number.isFinite(a.bal)) {
+      a.bal = r2(base + (Number(a.amount) || 0));
+      touched = true;
+    }
+    const amount = r2(a.bal - base);
+    if (amount !== a.amount) { a.amount = amount; touched = true; }
+    if (touched) changed.push(a.id);
+    c.bal = a.bal;
+  }
+  return changed;
+}

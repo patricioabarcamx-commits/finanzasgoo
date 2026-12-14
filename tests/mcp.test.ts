@@ -130,6 +130,26 @@ describe('registrar movimiento', () => {
   });
 });
 
+describe('saldo fijo', () => {
+  it('un gasto pasado registrado por IA recalcula el ajuste y guarda ambos cambios', async () => {
+    const S = seed();
+    S.mov.push({ id: 'aj', type: 'adj', amount: 0, date: '2026-12-10', acc: 'bb', to: '', desc: 'Ajuste', cat: '', rep: 'none', skip: [], bal: 4500 });
+    backend = memoryBackend(S);
+    expect(await balances(ctx())).toContain('BBVA: $4,500.00');
+    const out = await addMovement(ctx(), { tipo: 'gasto', monto: 100, cuenta: 'BBVA', fecha: '2026-12-05', descripcion: 'olvidado' });
+    expect(out).toContain('BBVA $4,500.00'); // hoy no cambia
+    const aj = state().mov.find((m) => m.id === 'aj')!;
+    expect(aj).toMatchObject({ amount: -100, bal: 4500 }); // 5000 - 300 - 100 = 4600 → 4500
+    const pushes: number[] = [];
+    const push = backend.push;
+    backend.push = async (d) => { pushes.push(d.movements.upsert.length + d.movements.remove.length + d.accounts.upsert.length); return push(d); };
+    await deleteAiMovement(ctx());
+    expect(pushes).toEqual([2]); // el borrado y el ajuste recalculado, nada más
+    expect(state().mov.find((m) => m.id === 'aj')!.amount).toBe(-200);
+    expect(await searchMovements(ctx(), { tipo: 'ajuste' })).toContain('saldo fijado $4,500.00');
+  });
+});
+
 describe('consultas', () => {
   it('saldos de hoy y proyectados; el neto excluye cuentas desmarcadas y archivadas', async () => {
     const hoy = await balances(ctx());

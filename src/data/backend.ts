@@ -12,7 +12,7 @@ export interface Backend {
 const COLUMNS: Record<Table, string> = {
   accounts: 'id,name,color,init_balance,visible,archived,position',
   categories: 'id,name,kind,parent,position',
-  movements: 'id,type,amount,date,acc,to_acc,descr,cat,rep,skip,prov,note,ext,series',
+  movements: 'id,type,amount,date,acc,to_acc,descr,cat,rep,skip,prov,note,ext,series,bal',
 };
 
 const PAGE = 1000;

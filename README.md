@@ -45,6 +45,9 @@ Vite + TypeScript, `@supabase/supabase-js` y `vite-plugin-pwa`.
 5. Después de crear tu propia cuenta en la app, conviene desactivar los registros
    nuevos en **Authentication → Sign In / Providers → Allow new users to sign up**.
 
+Después, en el mismo SQL Editor, ejecuta también `0002_service_role.sql` y
+`0003_saldo_fijo.sql` (en ese orden). Se pueden correr más de una vez sin problema.
+
 ### 2. Publicar (Vercel)
 
 1. En [vercel.com](https://vercel.com) entra con tu GitHub e importa este repositorio.

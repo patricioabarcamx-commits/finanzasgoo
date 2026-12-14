@@ -225,6 +225,7 @@ export function normalizeState(s: State): State {
     if (!m.to) m.to = '';
     if (!m.rep) m.rep = 'none';
     m.amount = Number(m.amount);
+    if (m.bal !== undefined && m.bal !== null) m.bal = Number(m.bal); else delete m.bal;
   }
   return S;
 }

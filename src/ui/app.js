@@ -3,7 +3,7 @@
 // pasa por commit(), que permite deshacer y dispara el guardado.
 
 import { ymd, parseYmd as pd, addDays, dayDiff } from '../core/dates';
-import { occurrences as occ, applyEffect as effect, balancesAt } from '../core/ledger';
+import { occurrences as occ, applyEffect as effect, balancesAt, settleAdjustments, isAnchor } from '../core/ledger';
 import { COLORS, uid, defaultCategories } from '../core/categories';
 import { parseCSV, buildImport, applyImport, exportCSV, parseBackup } from '../core/csv';
 import { descriptionIndex, suggest, exactMatch } from '../core/suggest';
@@ -101,7 +101,7 @@ function renderDay(){
  $('#dAcc').innerHTML=S.acc.filter(a=>a.on&&!a.arch).map(a=>`<li><button data-adj="${a.id}" title="Ajustar saldo de ${esc(a.name)}"><i class="dot" style="--c:${esc(a.color)}"></i><span>${esc(a.name)}</span><em>Ajustar</em><b class="${b[a.id]<0?'neg':''}">${fm(b[a.id])}</b></button></li>`).join('');
  const L=S.mov.filter(m=>shows(m,V)&&occ(m,sel,sel).length).sort((p,q)=>ord[p.type]-ord[q.type]);
  $('#dList').innerHTML=L.length?L.map(m=>{const a=accBy(m.acc),to=accBy(m.to),c=catBy(m.cat);
-  const where=(m.type==='tr'?`${esc(a.name)} → ${esc(to?to.name:'?')}`:esc(a.name))+(m.type==='adj'?' · Ajuste de saldo':c?' · '+esc(catPath(m.cat)):'');
+  const where=(m.type==='tr'?`${esc(a.name)} → ${esc(to?to.name:'?')}`:esc(a.name))+(m.type==='adj'?' · Saldo fijado'+(typeof m.bal==='number'?' '+fm(m.bal):''):c?' · '+esc(catPath(m.cat)):'');
   return `<li><button class="row" data-id="${m.id}"><i class="dot ${m.type}${m.prov?' prov':''}" style="--c:${esc(a.color)};--c2:${esc((to||a).color)}"></i><span>${esc(m.desc)}<small>${where}${isRec(m)?' · '+REP[m.rep]:''}${m.prov?' · por confirmar':''}</small></span><b class="${tcls(m)}">${amt(m)}</b></button></li>`}).join(''):'<li class="lbl">Sin movimientos este día.</li>';
  if(monthMin){const md=pd(monthMin.ds);$('#dMin').hidden=false;$('#dMin').innerHTML=`Saldo más bajo por venir en ${esc(view.toLocaleDateString('es-MX',{month:'long'}))}: <b class="${monthMin.t<0?'neg':''}">${fm(monthMin.t)}</b> el ${md.getDate()}.`}else $('#dMin').hidden=true;
 }
@@ -133,13 +133,14 @@ function renderList(){
  rows.sort(sf);lastRows=rows;
  $('#lBody').innerHTML=rows.map(({m,d})=>{const a=accBy(m.acc),t=accBy(m.to),dt=pd(d),c=catBy(m.cat);
   const where=m.type==='tr'?`${esc(a.name)} → ${esc(t?t.name:'?')}`:esc(a.name);
-  const catCell=m.type==='tr'?'<span>Transferencia</span>':m.type==='adj'?'<span>Ajuste de saldo</span>':`<select data-cat="${m.id}" aria-label="Categoría de ${esc(m.desc)}" class="${c?'':'none'}">${catOpts(m.type,c?m.cat:'')}</select>`;
+  const catCell=m.type==='tr'?'<span>Transferencia</span>':m.type==='adj'?`<span>Saldo fijado${typeof m.bal==='number'?' '+fm(m.bal):''}</span>`:`<select data-cat="${m.id}" aria-label="Categoría de ${esc(m.desc)}" class="${c?'':'none'}">${catOpts(m.type,c?m.cat:'')}</select>`;
   return `<tr data-id="${m.id}" data-d="${d}"><td class="d">${dt.getDate()} ${esc(dt.toLocaleDateString('es-MX',{month:'short'}).replace('.',''))}<small>${esc(dt.toLocaleDateString('es-MX',{weekday:'short'}).replace('.',''))}</small></td><td class="t">${esc(m.desc)}<small>${where}${isRec(m)?' · ↻ '+REP[m.rep]:''}${m.prov?' · por confirmar':''}</small></td><td class="c">${catCell}</td><td class="amt ${tcls(m)}">${amt(m)}</td></tr>`}).join('')||'<tr><td colspan="4" class="lbl">Ningún movimiento coincide con los filtros.</td></tr>';
  const unc=all.filter(({m})=>noCat(m)).length;
  $('#lCount').textContent=`${rows.length} de ${all.length} movimientos en ${mName}`+(unc?` · ${unc} sin categoría`:'');
 }
 
 function render(){
+ settleAdjustments(S); // los ajustes son saldos fijos: su monto se recalcula
  $('#month').textContent=ranged()?rangeLabel():cap(view.toLocaleDateString('es-MX',{month:'long',year:'numeric'}));
  $('#main').classList.toggle('list',mode==='movimientos');
  $('#vCal').setAttribute('aria-pressed',mode==='calendario');$('#vLst').setAttribute('aria-pressed',mode==='movimientos');
@@ -154,7 +155,14 @@ document.querySelector('.views').addEventListener('click',e=>{const b=e.target.c
 
 // Deshacer
 let undoSnap=null,tt;
-function commit(msg,fn){undoSnap=JSON.stringify(S);fn();render();$('#tMsg').textContent=msg;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6000)}
+function commit(msg,fn){undoSnap=JSON.stringify(S);
+ const prev=new Map(S.mov.filter(isAnchor).map(m=>[m.id,m.bal]));
+ fn();
+ // Avisar si un cambio en el pasado recalculó algún ajuste (no el que se está editando).
+ const re=settleAdjustments(S).map(id=>S.mov.find(m=>m.id===id)).filter(m=>m&&prev.has(m.id)&&prev.get(m.id)===m.bal);
+ if(re.length===1)msg+=` · Se recalculó el ajuste de ${(accBy(re[0].acc)||{}).name||''} del ${pd(re[0].date).toLocaleDateString('es-MX',{day:'numeric',month:'short'})}`;
+ else if(re.length>1)msg+=` · Se recalcularon ${re.length} ajustes de saldo`;
+ render();$('#tMsg').textContent=msg;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6000)}
 $('#tUndo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;render();if($('#dc').open)renderCats()}$('#toast').hidden=true};
 
 // Pregunta "solo este / toda la serie"
@@ -397,14 +405,14 @@ $('#fc').addEventListener('submit',e=>{e.preventDefault();const v=$('#cName').va
  commit(p?`Subcategoría agregada en ${p.name}`:'Categoría agregada',()=>{S.cat.push(p?{id:uid(),name:v,kind:p.kind,parent:p.id}:{id:uid(),name:v,kind:$('#cKind').value})});$('#cName').value='';renderCats()});
 
 // Ajuste de saldo
-let adjId=null;
+let adjId=null,delArm=false;
 function appBal(acc,date){return balancesAt(S,date,adjId||undefined)[acc]||0}
 function updAdj(){
  const acc=$('#jAcc').value,c=appBal(acc,$('#jDate').value||sel),r=parseFloat($('#jReal').value);
  $('#jCalc').innerHTML=`Saldo en la app al cierre de ese día: <b class="${c<0?'neg':''}">${fm(c)}</b>`;
  if(isNaN(r)){$('#jDiff').textContent='';return null}
  const d=Math.round((r-c)*100)/100;
- $('#jDiff').innerHTML=d===0?'El saldo ya coincide; no hace falta ajuste.':`Ajuste a registrar: <b class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${fm(Math.abs(d))}</b>`;
+ $('#jDiff').innerHTML=d===0?'El saldo coincide: el ajuste queda en $0 y deja fijo el saldo de ese día.':`Monto del ajuste hoy: <b class="${d<0?'neg':'pos'}">${d<0?'−':'+'}${fm(Math.abs(d))}</b>`;
  return d;
 }
 function openAdj(m,acc,date){
@@ -412,7 +420,8 @@ function openAdj(m,acc,date){
  $('#jAcc').innerHTML=accOpts(m?[m.acc]:[acc]);
  $('#fjT').textContent=m?'Editar ajuste de saldo':'Ajustar saldo';
  $('#jAcc').value=m?m.acc:(accBy(acc)?acc:(actv([])[0]||{}).id);$('#jDate').value=m?m.date:(date||sel);
- $('#jReal').value=m?Math.round((appBal(m.acc,m.date)+m.amount)*100)/100:'';
+ $('#jReal').value=m?(typeof m.bal==='number'?m.bal:Math.round((appBal(m.acc,m.date)+m.amount)*100)/100):'';
+ delArm=false;$('#jDel').textContent='Eliminar';
  $('#jDesc').value=m&&m.desc!=='Ajuste de saldo'?m.desc:'';
  $('#jDel').style.visibility=m?'visible':'hidden';$('#jErr').textContent=S.acc.length?'':'Primero crea una cuenta.';
  updAdj();$('#dj').showModal();$('#jReal').focus();
@@ -422,13 +431,15 @@ $('#fj').addEventListener('submit',e=>{
  e.preventDefault();const d=updAdj(),acc=$('#jAcc').value,date=$('#jDate').value;
  if(!acc)return $('#jErr').textContent='Primero crea una cuenta.';
  if(d===null)return $('#jErr').textContent='Escribe el saldo real.';
- if(d===0)return $('#jErr').textContent='El saldo ya coincide; no hace falta ajuste.';
- const data={type:'adj',amount:d,acc,to:'',date,desc:$('#jDesc').value.trim()||'Ajuste de saldo',rep:'none',cat:''},id=adjId;
+ const data={type:'adj',amount:d,bal:Math.round(parseFloat($('#jReal').value)*100)/100,acc,to:'',date,desc:$('#jDesc').value.trim()||'Ajuste de saldo',rep:'none',cat:''},id=adjId;
  $('#dj').close();
  commit(id?'Ajuste actualizado':'Ajuste de saldo registrado',()=>{const m=id&&S.mov.find(x=>x.id===id);if(m)Object.assign(m,data);else S.mov.push({id:uid(),skip:[],...data});sel=date;const dt=pd(date);view=new Date(dt.getFullYear(),dt.getMonth(),1)});
 });
 $('#jCancel').onclick=()=>$('#dj').close();
-$('#jDel').onclick=()=>{const id=adjId;$('#dj').close();commit('Ajuste eliminado',()=>{S.mov=S.mov.filter(x=>x.id!==id)})};
+// Borrar un saldo fijo pide confirmación: sin él, los cambios en el pasado vuelven a mover el saldo de hoy.
+$('#jDel').onclick=()=>{
+ if(!delArm){delArm=true;$('#jDel').textContent='Sí, eliminar';$('#jErr').textContent='¿Eliminar este saldo fijo? Los movimientos anteriores volverán a afectar el saldo de este día y de los siguientes.';return}
+ const id=adjId;$('#dj').close();commit('Ajuste eliminado',()=>{S.mov=S.mov.filter(x=>x.id!==id)})};
 $('#dAdj').onclick=()=>openAdj(null,null,sel);
 $('#dAcc').addEventListener('click',e=>{const b=e.target.closest('[data-adj]');if(b)openAdj(null,b.dataset.adj,sel)});
 

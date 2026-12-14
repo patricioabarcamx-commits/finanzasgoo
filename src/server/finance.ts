@@ -12,8 +12,8 @@ import { categoryPath } from '../core/categories.js';
 import { normalize } from '../core/csv.js';
 import { descriptionIndex, exactMatch } from '../core/suggest.js';
 import { lastDayOfMonth, pad } from '../core/dates.js';
-import { balancesAt, occurrences, totalOf, visibleAccounts } from '../core/ledger.js';
-import { fromRows, toRows, type Diff } from '../core/rows.js';
+import { balancesAt, occurrences, settleAdjustments, totalOf, visibleAccounts } from '../core/ledger.js';
+import { diffRows, fromRows, toRows, type Rows } from '../core/rows.js';
 import type { Account, Category, Movement, MovType, State } from '../core/types.js';
 
 export const AI_NOTE = 'Registrado por IA';
@@ -41,12 +41,23 @@ export const aiId = (): string =>
 
 export const isAiMovement = (m: Movement): boolean => m.id.startsWith(AI_PREFIX);
 
+/** Estado actual, con los ajustes (saldos fijos) ya recalculados. */
 async function load(ctx: Ctx): Promise<State> {
-  return fromRows(await ctx.backend.pull());
+  return (await loadWithRows(ctx)).S;
 }
 
-function emptyDiff(): Diff {
-  return { accounts: { upsert: [], remove: [] }, categories: { upsert: [], remove: [] }, movements: { upsert: [], remove: [] } };
+async function loadWithRows(ctx: Ctx): Promise<{ S: State; rows: Rows }> {
+  const rows = await ctx.backend.pull();
+  const S = fromRows(rows);
+  settleAdjustments(S);
+  return { S, rows };
+}
+
+/** Guarda un cambio: el movimiento y cualquier ajuste que haya tenido que recalcularse. */
+async function persist(ctx: Ctx, rows: Rows, S: State): Promise<void> {
+  settleAdjustments(S);
+  // Se compara contra lo leído, normalizado igual, para enviar solo lo que cambió.
+  await ctx.backend.push(diffRows(toRows(fromRows(rows)), toRows(S)));
 }
 
 export function checkDate(d: string | undefined, fallback: string): string {
@@ -115,7 +126,7 @@ const accName = (S: State, id: string): string => S.acc.find((a) => a.id === id)
 
 function describe(S: State, m: Movement, date = m.date): string {
   const where = m.type === 'tr' ? `${accName(S, m.acc)} → ${accName(S, m.to)}` : accName(S, m.acc);
-  const cat = m.cat ? ` · ${categoryPath(S, m.cat)}` : '';
+  const cat = m.type === 'adj' && typeof m.bal === 'number' ? ` · saldo fijado ${fmt(m.bal)}` : m.cat ? ` · ${categoryPath(S, m.cat)}` : '';
   const flags = (m.prov ? ' · por confirmar' : '') + (isAiMovement(m) ? ` · IA id=${m.id}` : '');
   return `${date} · ${TYPE_NAME[m.type]} ${fmt(m.amount)} · ${m.desc || '(sin descripción)'} · ${where}${cat}${flags}`;
 }
@@ -162,7 +173,7 @@ export async function addMovement(ctx: Ctx, input: NewMovement): Promise<string>
   if (!Number.isFinite(amount) || amount <= 0) throw new UserError('El monto debe ser mayor que cero.');
   const date = checkDate(input.fecha, ctx.today);
 
-  const S = await load(ctx);
+  const { S, rows } = await loadWithRows(ctx);
   if (!activeAccounts(S).length) throw new UserError('El usuario aún no tiene cuentas. Debe crearlas en la app.');
   const acc = resolveAccount(S, input.cuenta, type === 'tr' ? 'cuenta de origen' : 'cuenta');
   let to = '';
@@ -198,11 +209,8 @@ export async function addMovement(ctx: Ctx, input: NewMovement): Promise<string>
     }
   }
 
-  const diff = emptyDiff();
-  diff.movements.upsert = toRows({ v: S.v, acc: [], cat: [], mov: [m] }).movements;
-  await ctx.backend.push(diff);
-
   S.mov.push(m);
+  await persist(ctx, rows, S);
   const at = date > ctx.today ? date : ctx.today;
   const b = balancesAt(S, at);
   const bal = (id: string) => `${accName(S, id)} ${fmt(b[id] ?? 0)}`;
@@ -273,7 +281,7 @@ export async function searchMovements(ctx: Ctx, q: Search): Promise<string> {
 }
 
 export async function deleteAiMovement(ctx: Ctx, id?: string): Promise<string> {
-  const S = await load(ctx);
+  const { S, rows } = await loadWithRows(ctx);
   const mine = S.mov.filter(isAiMovement);
   let m: Movement | undefined;
   if (id?.trim()) {
@@ -284,10 +292,10 @@ export async function deleteAiMovement(ctx: Ctx, id?: string): Promise<string> {
     m = mine.sort((a, b) => (a.id < b.id ? 1 : -1))[0];
     if (!m) throw new UserError('No hay movimientos registrados por IA.');
   }
-  const diff = emptyDiff();
-  diff.movements.remove = [m.id];
-  await ctx.backend.push(diff);
-  return `Borrado: ${describe(S, m)}`;
+  const text = `Borrado: ${describe(S, m)}`;
+  S.mov = S.mov.filter((x) => x !== m);
+  await persist(ctx, rows, S);
+  return text;
 }
 
 /** Hoy (YYYY-MM-DD) en una zona horaria, p. ej. America/Mexico_City. */
