@@ -50,6 +50,10 @@
   <h3>Colores del calendario</h3>
   <div class="seg sm" id="sCol" role="group" aria-label="Colores del calendario"><button type="button" data-c="acc">Por cuenta</button><button type="button" data-c="type">Ingreso / gasto</button></div>
   <p class="lbl" id="sColL">Verde: ingresos · Rojo: gastos · Gris: transferencias y ajustes. El fondo del día es más intenso cuanto más dinero entró o salió.</p>
+  <h3>Guardias</h3>
+  <label class="chk"><input type="checkbox" id="gOn"> Marcar mis días de guardia</label>
+  <div class="two" id="gCfg"><label>Cada (días)<input id="gEvery" type="number" min="1" max="60" step="1" inputmode="numeric"></label><label>Un día de guardia<input id="gStart" type="date"></label></div>
+  <p class="lbl" id="gL">Tus días de guardia se marcan en azul.</p>
   <button class="link" id="sImp">Importar o exportar movimientos</button>
   <div class="acct"><p class="lbl" id="sync"></p><p class="lbl" id="who"></p><button class="link" id="signOut" hidden>Cerrar sesión</button></div>
  </aside>
@@ -62,6 +66,7 @@
   <p class="lbl">Saldo proyectado al cierre del día</p>
   <p class="big" id="dTot"></p>
   <p id="dDelta" class="lbl"></p>
+  <p id="dGuard" class="lbl"></p>
   <ul id="dAcc"></ul>
   <h3>Movimientos del día</h3>
   <ul id="dList"></ul>

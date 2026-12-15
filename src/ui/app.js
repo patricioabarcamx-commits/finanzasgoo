@@ -2,7 +2,7 @@
 // Recibe el estado inicial y un Store que lo guarda y sincroniza; cada cambio
 // pasa por commit(), que permite deshacer y dispara el guardado.
 
-import { ymd, parseYmd as pd, addDays, dayDiff } from '../core/dates';
+import { ymd, parseYmd as pd, addDays, dayDiff, daysToCycle } from '../core/dates';
 import { occurrences as occ, applyEffect as effect, balancesAt, settleAdjustments, isAnchor } from '../core/ledger';
 import { COLORS, uid, defaultCategories } from '../core/categories';
 import { parseCSV, buildImport, applyImport, exportCSV, parseBackup } from '../core/csv';
@@ -20,7 +20,7 @@ const REP={none:'',w:'cada semana','2w':'cada 2 semanas',m:'cada mes'};
 const UIKEY='fincal.ui';
 
 let S=state;
-let lf={q:'',type:'',cat:'',acc:'',sort:'da',per:'mes',from:'',to:'',col:'acc'};
+let lf={q:'',type:'',cat:'',acc:'',sort:'da',per:'mes',from:'',to:'',col:'acc',guard:{on:false,every:4,start:''}};
 try{Object.assign(lf,JSON.parse(localStorage.getItem(UIKEY))||{})}catch{}
 function save(){store.save(S);try{localStorage.setItem(UIKEY,JSON.stringify(lf))}catch{}}
 const now=new Date(),TODAY=ymd(now);
@@ -32,6 +32,7 @@ const tops=k=>S.cat.filter(c=>!c.parent&&(!k||c.kind===k));
 const kids=id=>S.cat.filter(c=>c.parent===id);
 const catPath=id=>{const c=catBy(id);if(!c)return '';const p=c.parent&&catBy(c.parent);return p?p.name+' › '+c.name:c.name};
 const topOf=id=>{const c=catBy(id);return c?(c.parent&&catBy(c.parent)?c.parent:c.id):''};
+const guardIn=ds=>lf.guard&&lf.guard.on?daysToCycle(ds,lf.guard.start,+lf.guard.every):-1;
 const noCat=m=>m.type!=='tr'&&m.type!=='adj'&&!catBy(m.cat);
 
 function balAt(to){return balancesAt(S,to)}
@@ -87,11 +88,14 @@ function renderCal(){
   if(inM&&ds>=TODAY&&(!monthMin||t<monthMin.t))monthMin={t,ds};
   const sh=L.filter(m=>shows(m,V)).sort((p,q)=>ord[p.type]-ord[q.type]);
   const max=sh.length>3?2:3;
-  return `<div class="cell${inM?'':' dim'}${ds===TODAY?' today':''}${ds===sel?' sel':''}${hcls(ds)}" data-d="${ds}" tabindex="0" role="button" aria-label="${esc(d.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'}))}, saldo ${f0(t)}"><span class="n">${d.getDate()}</span>${sh.slice(0,max).map(m=>chip(m,ds)).join('')}${sh.length>max?`<span class="more">${sh.length-max} más</span>`:''}<span class="bal${t<0?' neg':''}"><span class="f">${f0(t)}</span><span class="s">${t<0?'−':''}${fk(t)}</span></span></div>`;
+  return `<div class="cell${inM?'':' dim'}${ds===TODAY?' today':''}${ds===sel?' sel':''}${guardIn(ds)===0?' guard':''}${hcls(ds)}" data-d="${ds}" tabindex="0" role="button" aria-label="${esc(d.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'}))}, saldo ${f0(t)}${guardIn(ds)===0?', día de guardia':''}"><span class="n">${d.getDate()}</span>${sh.slice(0,max).map(m=>chip(m,ds)).join('')}${sh.length>max?`<span class="more">${sh.length-max} más</span>`:''}<span class="bal${t<0?' neg':''}"><span class="f">${f0(t)}</span><span class="s">${t<0?'−':''}${fk(t)}</span></span></div>`;
  }).join('');
 }
 
 function renderSide(){
+ {const g=lf.guard;$('#gOn').checked=!!g.on;$('#gCfg').hidden=!g.on;$('#gL').hidden=!g.on;
+  if(document.activeElement!==$('#gEvery'))$('#gEvery').value=g.every;if(document.activeElement!==$('#gStart'))$('#gStart').value=g.start;
+  $('#gL').textContent=g.start?'Tus días de guardia se marcan en azul.':'Elige una fecha en que estuviste de guardia.'}
  document.querySelectorAll('#sCol button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===(lf.col||'acc')));$('#sColL').hidden=lf.col!=='type';
  const b=balAt(TODAY),V=vis(),t=total(b,V);
  $('#sTot').textContent=fm(t);$('#sTot').className='big'+(t<0?' neg':'');
@@ -105,6 +109,7 @@ function renderDay(){
  const b=balAt(sel),V=vis(),t=total(b,V),d=pd(sel);
  $('#dTitle').textContent=cap(d.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
  $('#dTot').textContent=fm(t);$('#dTot').className='big'+(t<0?' neg':'');
+ {const k=guardIn(sel);$('#dGuard').innerHTML=k<0?'':k===0?'<b>Día de guardia</b>':`Próxima guardia: ${esc(pd(addDays(sel,k)).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'short'}))} (${sel===TODAY?(k===1?'mañana':'en '+k+' días'):(k===1?'al día siguiente':k+' días después')})`}
  if(sel===TODAY)$('#dDelta').textContent='Hoy';
  else{const diff=t-total(balAt(TODAY),V);$('#dDelta').innerHTML=`<span class="${diff<0?'neg':'pos'}">${diff<0?'−':'+'}${fm(Math.abs(diff))}</span> respecto a hoy`}
  $('#dAcc').innerHTML=S.acc.filter(a=>a.on&&!a.arch).map(a=>`<li><button data-adj="${a.id}" title="Ajustar saldo de ${esc(a.name)}"><i class="dot" style="--c:${esc(a.color)}"></i><span>${esc(a.name)}</span><em>Ajustar</em><b class="${b[a.id]<0?'neg':''}">${fm(b[a.id])}</b></button></li>`).join('');
@@ -254,6 +259,9 @@ $('#new').onclick=()=>openMov(null,null,sel);
 $('#accs').addEventListener('change',e=>{const a=accBy(e.target.dataset.on);if(a){a.on=e.target.checked;render()}});
 $('#accs').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)openAcc(b.dataset.edit)});
 $('#addAcc').onclick=()=>openAcc(null);
+$('#gOn').addEventListener('change',e=>{lf.guard.on=e.target.checked;render()});
+$('#gEvery').addEventListener('input',e=>{const n=parseInt(e.target.value,10);if(n>=1&&n<=60){lf.guard.every=n;render()}});
+$('#gStart').addEventListener('change',e=>{lf.guard.start=e.target.value;render()});
 $('#sCol').addEventListener('click',e=>{const x=e.target.closest('button');if(x){lf.col=x.dataset.c;render()}});
 
 // Vista de movimientos: filtros, clasificación rápida, edición

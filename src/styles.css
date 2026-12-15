@@ -208,3 +208,12 @@ input[type=checkbox]{min-height:0;width:auto}
 #grid.bytype .chip.adj{background:repeating-linear-gradient(135deg,var(--gr) 0 6px,#80868b 6px 12px)}
 #grid.bytype .cell.hin:not(.sel){background:color-mix(in srgb,#34a853 var(--h),transparent)}
 #grid.bytype .cell.hout:not(.sel){background:color-mix(in srgb,#ea4335 var(--h),transparent)}
+
+/* Días de guardia */
+:root{--gd:light-dark(#0aa2c0,#4dd0e1)}
+#gCfg{margin:6px 0}#gL{margin-bottom:12px}
+.cell.guard:not(.sel){background:color-mix(in srgb,var(--gd) 24%,transparent)}
+.cell.guard .n{box-shadow:0 0 0 2px var(--gd)}
+#grid.bytype .cell.guard{box-shadow:inset 0 0 0 3px var(--gd)}
+#dGuard b{display:inline-block;background:color-mix(in srgb,var(--gd) 22%,transparent);color:var(--ink);border-radius:10px;padding:1px 10px;font-weight:500}
+#grid.bytype .cell.guard:not(.hin):not(.hout):not(.sel){background:none}
