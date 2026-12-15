@@ -178,6 +178,7 @@ input[type=checkbox]{min-height:0;width:auto}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 /* Proyecto: contenedor, inicio de sesión y estado de sincronización */
 [hidden]:not(#toast){display:none!important}
+
 #shell{display:contents}
 #shell[hidden],#auth[hidden],#boot[hidden]{display:none}
 #boot{margin:auto}
@@ -218,3 +219,11 @@ input[type=checkbox]{min-height:0;width:auto}
 #dGuard b{display:inline-block;background:color-mix(in srgb,var(--gd) 22%,transparent);color:var(--ink);border-radius:10px;padding:1px 10px;font-weight:500}
 #grid.bytype .cell.guard:not(.hin):not(.hout):not(.sel){background:none}
 #gSet{width:100%;margin:2px 0 6px}
+
+/* Selección, copiar y pegar */
+.chip.picked{outline:2px solid var(--ink);outline-offset:1px;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}
+.ghost .cnt{position:absolute;left:-8px;top:-10px;min-width:20px;height:20px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:12px;display:grid;place-items:center;padding:0 5px}
+.ghost.copy::after{content:'+';position:absolute;right:-9px;top:-10px;width:20px;height:20px;border-radius:50%;background:var(--pos);color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center}
+#selBar{position:fixed;right:16px;bottom:16px;z-index:15;display:flex;align-items:center;gap:4px;background:light-dark(#303030,#e3e3e3);color:light-dark(#fff,#1f1f1f);border-radius:22px;padding:4px 6px 4px 16px;font-size:14px;box-shadow:0 4px 12px rgb(0 0 0/.3);white-space:nowrap}
+#selBar button{border:0;background:none;color:light-dark(#a8c7fa,#0b57d0);font-weight:500;min-height:36px;padding:0 10px;border-radius:18px}
+#selBar button:hover{background:rgb(127 127 127/.2)}

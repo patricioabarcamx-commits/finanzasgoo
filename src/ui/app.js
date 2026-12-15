@@ -7,6 +7,7 @@ import { occurrences as occ, applyEffect as effect, balancesAt, settleAdjustment
 import { COLORS, uid, defaultCategories } from '../core/categories';
 import { parseCSV, buildImport, applyImport, exportCSV, parseBackup } from '../core/csv';
 import { descriptionIndex, suggest, exactMatch } from '../core/suggest';
+import { pasteCopies, copyable } from '../core/copy';
 
 export function startApp({ state, store, cloud, email, onSignOut }) {
 const $=s=>document.querySelector(s);
@@ -20,6 +21,9 @@ const REP={none:'',w:'cada semana','2w':'cada 2 semanas',m:'cada mes'};
 const UIKEY='fincal.ui';
 
 let S=state;
+// Selección (Ctrl/Cmd + clic) y portapapeles de movimientos: clave id|fecha de la ocurrencia.
+let picked=new Map(),clip=[];
+const pk=(id,d)=>id+'|'+d;
 let lf={q:'',type:'',cat:'',acc:'',sort:'da',per:'mes',from:'',to:'',col:'acc',guard:{on:false,every:4,start:''}};
 try{Object.assign(lf,JSON.parse(localStorage.getItem(UIKEY))||{})}catch{}
 function save(){store.save(S);try{localStorage.setItem(UIKEY,JSON.stringify(lf))}catch{}}
@@ -61,7 +65,7 @@ function rangeLabel(){const[a,b]=listRange(),o={day:'numeric',month:'short',year
 
 function chip(m,ds){
  const a=accBy(m.acc),b=accBy(m.to)||a;
- return `<button class="chip ${m.type}${m.prov?' prov':''}" style="--c:${esc(a.color)};--c2:${esc(b.color)}" data-id="${m.id}" data-d="${ds}" title="${esc(m.desc)} · ${amt(m)}${m.prov?' · por confirmar':''}"><span class="t">${m.type==='tr'?'⇄ ':m.type==='adj'?'± ':''}${esc(m.desc)}</span><span class="a">${sign(m)}${fk(m.amount)}</span></button>`;
+ return `<button class="chip ${m.type}${m.prov?' prov':''}${picked.has(pk(m.id,ds))?' picked':''}" style="--c:${esc(a.color)};--c2:${esc(b.color)}" data-id="${m.id}" data-d="${ds}" title="${esc(m.desc)} · ${amt(m)}${m.prov?' · por confirmar':''}"><span class="t">${m.type==='tr'?'⇄ ':m.type==='adj'?'± ':''}${esc(m.desc)}</span><span class="a">${sign(m)}${fk(m.amount)}</span></button>`;
 }
 
 let monthMin=null;
@@ -115,6 +119,8 @@ function renderDay(){
  else{const diff=t-total(balAt(TODAY),V);$('#dDelta').innerHTML=`<span class="${diff<0?'neg':'pos'}">${diff<0?'−':'+'}${fm(Math.abs(diff))}</span> respecto a hoy`}
  $('#dAcc').innerHTML=S.acc.filter(a=>a.on&&!a.arch).map(a=>`<li><button data-adj="${a.id}" title="Ajustar saldo de ${esc(a.name)}"><i class="dot" style="--c:${esc(a.color)}"></i><span>${esc(a.name)}</span><em>Ajustar</em><b class="${b[a.id]<0?'neg':''}">${fm(b[a.id])}</b></button></li>`).join('');
  const L=S.mov.filter(m=>shows(m,V)&&occ(m,sel,sel).length).sort((p,q)=>ord[p.type]-ord[q.type]);
+ $('#dPaste').hidden=!clip.length;
+ $('#dPaste').textContent=clip.length===1?`Pegar aquí: ${clip[0].m.desc}`:`Pegar aquí ${clip.length} movimientos`;
  $('#dList').innerHTML=L.length?L.map(m=>{const a=accBy(m.acc),to=accBy(m.to),c=catBy(m.cat);
   const where=(m.type==='tr'?`${esc(a.name)} → ${esc(to?to.name:'?')}`:esc(a.name))+(m.type==='adj'?' · Saldo fijado'+(typeof m.bal==='number'?' '+fm(m.bal):''):c?' · '+esc(catPath(m.cat)):'');
   return `<li><button class="row" data-id="${m.id}"><i class="dot ${m.type}${m.prov?' prov':''}" style="--c:${esc(a.color)};--c2:${esc((to||a).color)}"></i><span>${esc(m.desc)}<small>${where}${isRec(m)?' · '+REP[m.rep]:''}${m.prov?' · por confirmar':''}</small></span><b class="${tcls(m)}">${amt(m)}</b></button></li>`}).join(''):'<li class="lbl">Sin movimientos este día.</li>';
@@ -156,6 +162,8 @@ function renderList(){
 
 function render(){
  settleAdjustments(S); // los ajustes son saldos fijos: su monto se recalcula
+ for(const[k,{id,d}]of picked){const m=S.mov.find(x=>x.id===id);if(!m||!occ(m,d,d).length)picked.delete(k)}
+ $('#selBar').hidden=!picked.size;$('#selBar').title='Ctrl+C copia · Ctrl+V pega en el día elegido · arrástralos para moverlos (con Ctrl, para copiarlos) · Esc quita la selección';$('#selN').textContent=`${picked.size} seleccionado${picked.size===1?'':'s'}`;
  $('#month').textContent=ranged()?rangeLabel():cap(view.toLocaleDateString('es-MX',{month:'long',year:'numeric'}));
  $('#main').classList.toggle('list',mode==='movimientos');
  $('#vCal').setAttribute('aria-pressed',mode==='calendario');$('#vLst').setAttribute('aria-pressed',mode==='movimientos');
@@ -204,7 +212,7 @@ $('#today').onclick=()=>{lf.per='mes';view=new Date(now.getFullYear(),now.getMon
 let justDragged=false;
 $('#grid').addEventListener('click',e=>{
  if(justDragged)return;
- const c=e.target.closest('.chip');if(c){openMov(c.dataset.id,c.dataset.d);return}
+ const c=e.target.closest('.chip');if(c){if(e.ctrlKey||e.metaKey){togglePick(c.dataset.id,c.dataset.d);return}if(picked.size){picked.clear();render()}openMov(c.dataset.id,c.dataset.d);return}
  const cell=e.target.closest('.cell');if(!cell)return;
  sel=cell.dataset.d;const d=pd(sel);
  if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);
@@ -218,13 +226,13 @@ $('#grid').addEventListener('contextmenu',e=>{if(e.target.closest('.chip'))e.pre
 let drag=null,dropCell=null;
 $('#grid').addEventListener('pointerdown',e=>{
  const c=e.target.closest('.chip');if(!c||e.button>0)return;
- drag={id:c.dataset.id,from:c.dataset.d,el:c,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,on:false,touch:e.pointerType!=='mouse'};
+ drag={id:c.dataset.id,from:c.dataset.d,el:c,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,on:false,touch:e.pointerType!=='mouse',group:c.classList.contains('picked')&&picked.size>1};
  if(drag.touch)drag.timer=setTimeout(startDrag,380);
 });
 function startDrag(){
  if(!drag)return;
  const r=drag.el.getBoundingClientRect(),g=drag.el.cloneNode(true);
- g.classList.add('ghost');g.style.width=r.width+'px';
+ g.classList.add('ghost');g.style.width=r.width+'px';if(drag.group)g.insertAdjacentHTML('beforeend',`<span class="cnt">${picked.size}</span>`);
  drag.ox=drag.x-r.left;drag.oy=drag.y-r.top;drag.g=g;drag.on=true;
  document.body.append(g);drag.el.classList.add('dragging');document.body.classList.add('dragging');
  try{navigator.vibrate&&navigator.vibrate(15)}catch{}
@@ -243,16 +251,64 @@ document.addEventListener('pointermove',e=>{
   if(drag.touch){if(far>8){clearTimeout(drag.timer);drag=null}return}
   if(far<5)return;startDrag();
  }
+ drag.copy=e.ctrlKey||e.altKey||e.metaKey;drag.g.classList.toggle('copy',drag.copy);
  moveGhost(e.clientX,e.clientY);
 });
-document.addEventListener('pointerup',()=>{
+document.addEventListener('pointerup',e=>{
  if(!drag)return;clearTimeout(drag.timer);
- if(drag.on){const cell=dropCell,{id,from}=drag;endDrag();dropCell=null;justDragged=true;setTimeout(()=>justDragged=false,60);if(cell)moveMov(id,from,cell.dataset.d)}
+ if(drag.on){const cell=dropCell,dr=drag;endDrag();dropCell=null;justDragged=true;setTimeout(()=>justDragged=false,60);if(cell)dropTo(dr,cell.dataset.d,e.ctrlKey||e.altKey||e.metaKey)}
  drag=null;
 });
 document.addEventListener('pointercancel',()=>{if(drag){clearTimeout(drag.timer);if(drag.on){endDrag();dropCell=null}drag=null}});
 document.addEventListener('touchmove',e=>{if(drag&&drag.on)e.preventDefault()},{passive:false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag&&drag.on){endDrag();dropCell=null;drag=null}});
+
+// Seleccionar, copiar y pegar
+const fmtD=ds=>pd(ds).toLocaleDateString('es-MX',{day:'numeric',month:'short'});
+function note(msg){$('#tUndo').hidden=true;$('#tMsg').textContent=msg;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,4500)}
+function togglePick(id,d){
+ const k=pk(id,d),m=S.mov.find(x=>x.id===id);if(!m)return;
+ if(picked.has(k))picked.delete(k);else if(!copyable(m))return note('Los ajustes de saldo no se pueden seleccionar ni copiar.');else picked.set(k,{id,d});
+ render();
+}
+const clipOf=items=>items.map(({id,d})=>({m:S.mov.find(x=>x.id===id),d})).filter(c=>c.m&&copyable(c.m)).map(c=>({m:structuredClone(c.m),d:c.d}));
+function copyPicked(){
+ clip=clipOf([...picked.values()]);if(!clip.length)return;
+ render();note(`${clip.length===1?'Movimiento copiado':clip.length+' movimientos copiados'}. Elige un día y presiona Ctrl+V o «Pegar aquí».`);
+}
+function pasteAt(ds){
+ const L=pasteCopies(clip,ds,uid);if(!L.length)return;
+ commit(`${L.length===1?'Movimiento pegado':L.length+' movimientos pegados'} el ${fmtD(ds)}`,()=>{S.mov.push(...L)});
+}
+/** Soltar lo arrastrado: mueve, o copia si se mantiene Ctrl/Alt. Con varios seleccionados, todos conservan su distancia. */
+function dropTo(dr,to,copy){
+ const n=dayDiff(dr.from,to),items=dr.group?[...picked.values()]:[{id:dr.id,d:dr.from}];
+ if(copy){
+  const cl=clipOf(items);if(!cl.length)return note('Los ajustes de saldo no se copian.');
+  const first=cl.reduce((a,c)=>c.d<a?c.d:a,cl[0].d),L=pasteCopies(cl,addDays(first,n),uid);
+  return commit(`${L.length===1?'Movimiento copiado':L.length+' movimientos copiados'} al ${fmtD(to)}`,()=>{S.mov.push(...L);sel=to});
+ }
+ if(!n)return;
+ if(!dr.group)return moveMov(dr.id,dr.from,to);
+ commit(`${items.length} movimientos movidos`,()=>{
+  for(const{id,d}of items){const m=S.mov.find(x=>x.id===id);if(!m)continue;const nd=addDays(d,n);if(isRec(m))splitOne(m,d,{date:nd});else m.date=nd}
+  picked.clear();sel=to});
+}
+$('#selCopy').onclick=copyPicked;
+$('#selClear').onclick=()=>{picked.clear();render()};
+$('#dPaste').onclick=()=>pasteAt(sel);
+$('#fCopy').onclick=()=>{
+ const m=S.mov.find(x=>x.id===editId);if(!m)return;
+ clip=clipOf([{id:m.id,d:editOcc}]);$('#dm').close();render();
+ note('Movimiento copiado. Elige un día y toca «Pegar aquí».');
+};
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]')||(e.target.closest&&e.target.closest('input,textarea,select')))return;
+ const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+ if(e.key==='Escape'&&picked.size&&!(drag&&drag.on)){picked.clear();render()}
+ else if(mod&&k==='c'&&picked.size&&!String(getSelection())){e.preventDefault();copyPicked()}
+ else if(mod&&k==='v'&&clip.length){e.preventDefault();pasteAt(sel)}
+});
 
 $('#dList').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)openMov(r.dataset.id,sel)});
 $('#dAdd').onclick=()=>openMov(null,null,sel);
@@ -263,7 +319,7 @@ $('#addAcc').onclick=()=>openAcc(null);
 $('#gOn').addEventListener('change',e=>{lf.guard.on=e.target.checked;render()});
 $('#gEvery').addEventListener('input',e=>{const n=parseInt(e.target.value,10);if(n>=1&&n<=60){lf.guard.every=n;render()}});
 $('#gStart').addEventListener('change',e=>{if(e.target.value){lf.guard.start=e.target.value;render()}});
-$('#gSet').onclick=()=>{lf.guard.start=sel;undoSnap=null;render();$('#tUndo').hidden=true;$('#tMsg').textContent='Guardias ajustadas: el '+pd(sel).toLocaleDateString('es-MX',{day:'numeric',month:'long'})+' es día de guardia';$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,4000)};
+$('#gSet').onclick=()=>{lf.guard.start=sel;render();note('Guardias ajustadas: el '+pd(sel).toLocaleDateString('es-MX',{day:'numeric',month:'long'})+' es día de guardia')};
 $('#sCol').addEventListener('click',e=>{const x=e.target.closest('button');if(x){lf.col=x.dataset.c;render()}});
 
 // Vista de movimientos: filtros, clasificación rápida, edición
@@ -299,7 +355,7 @@ function openMov(id,occDate,date){
  $('#fAmt').value=m?m.amount:'';$('#fDesc').value=m?m.desc:'';
  $('#fDate').value=m?editOcc:(date||sel);$('#fRep').value=m?m.rep||'none':'none';
  {const L=actv([]);$('#fAcc').value=m?m.acc:(L[0]||{}).id;$('#fTo').value=m&&m.to?m.to:((L[1]||L[0])||{}).id}
- $('#fDel').style.visibility=m?'visible':'hidden';
+ $('#fDel').style.visibility=m?'visible':'hidden';$('#fCopy').hidden=!m;
  $('#fProv').checked=!!(m&&m.prov);$('#fMemo').textContent=m&&m.note?'Nota: '+m.note:'';
  $('#fNote').textContent=m&&isRec(m)?`Se repite ${REP[m.rep]}. Al guardar o eliminar podrás elegir si aplica solo a este día o a toda la serie.`:'';
  $('#fErr').textContent=S.acc.length?'':'Primero crea una cuenta.';

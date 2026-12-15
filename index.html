@@ -71,7 +71,7 @@
   <ul id="dAcc"></ul>
   <h3>Movimientos del día</h3>
   <ul id="dList"></ul>
-  <div class="btns"><button class="btn" id="dAdd">+ Agregar movimiento este día</button><button class="btn" id="dAdj">Ajustar saldo de una cuenta</button></div>
+  <div class="btns"><button class="btn pri" id="dPaste" hidden></button><button class="btn" id="dAdd">+ Agregar movimiento este día</button><button class="btn" id="dAdj">Ajustar saldo de una cuenta</button></div>
   <p id="dMin"></p>
  </aside>
  <section id="lst" aria-label="Movimientos">
@@ -117,6 +117,7 @@
  <p class="lbl" id="fMemo"></p>
  <p class="err" id="fErr"></p>
  <p class="lbl" id="fNote"></p>
+ <button type="button" class="link" id="fCopy">Copiar este movimiento para pegarlo en otro día</button>
  <button type="button" class="link" id="fAdj">¿El saldo de una cuenta no coincide? Haz un ajuste de saldo</button>
  <div class="act"><button type="button" class="btn danger" id="fDel">Eliminar</button><span class="sp"></span><button type="button" class="btn" id="fCancel">Cancelar</button><button class="btn pri">Guardar</button></div>
 </form></dialog>
@@ -182,6 +183,7 @@
  <div class="act"><button class="btn" id="wClose">Después</button><span class="sp"></span><button class="btn" id="wAcc">Crear una cuenta</button><button class="btn pri" id="wImp">Importar mis datos</button></div>
 </div></dialog>
 
+<div id="selBar" hidden role="status"><span id="selN"></span><button id="selCopy">Copiar</button><button id="selClear">Quitar</button></div>
 <div id="toast" hidden role="status"><span id="tMsg"></span><button id="tUndo">Deshacer</button></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
