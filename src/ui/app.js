@@ -95,7 +95,8 @@ function renderCal(){
 function renderSide(){
  {const g=lf.guard;$('#gOn').checked=!!g.on;$('#gCfg').hidden=!g.on;$('#gL').hidden=!g.on;
   if(document.activeElement!==$('#gEvery'))$('#gEvery').value=g.every;if(document.activeElement!==$('#gStart'))$('#gStart').value=g.start;
-  $('#gL').textContent=g.start?'Tus días de guardia se marcan en azul.':'Elige una fecha en que estuviste de guardia.'}
+  $('#gSet').hidden=!g.on;$('#gSet').textContent=`El ${pd(sel).toLocaleDateString('es-MX',{day:'numeric',month:'short'})} estoy de guardia`;
+  $('#gL').textContent=g.start?'Tus días de guardia se marcan en azul. Para corregir el ciclo, toca en el calendario un día de guardia y luego el botón.':'Toca en el calendario un día en que estés de guardia y luego el botón de arriba.'}
  document.querySelectorAll('#sCol button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===(lf.col||'acc')));$('#sColL').hidden=lf.col!=='type';
  const b=balAt(TODAY),V=vis(),t=total(b,V);
  $('#sTot').textContent=fm(t);$('#sTot').className='big'+(t<0?' neg':'');
@@ -176,7 +177,7 @@ function commit(msg,fn){undoSnap=JSON.stringify(S);
  const re=settleAdjustments(S).map(id=>S.mov.find(m=>m.id===id)).filter(m=>m&&prev.has(m.id)&&prev.get(m.id)===m.bal);
  if(re.length===1)msg+=` · Se recalculó el ajuste de ${(accBy(re[0].acc)||{}).name||''} del ${pd(re[0].date).toLocaleDateString('es-MX',{day:'numeric',month:'short'})}`;
  else if(re.length>1)msg+=` · Se recalcularon ${re.length} ajustes de saldo`;
- render();$('#tMsg').textContent=msg;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6000)}
+ render();$('#tUndo').hidden=false;$('#tMsg').textContent=msg;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6000)}
 $('#tUndo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;render();if($('#dc').open)renderCats()}$('#toast').hidden=true};
 
 // Pregunta "solo este / toda la serie"
@@ -261,7 +262,8 @@ $('#accs').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');
 $('#addAcc').onclick=()=>openAcc(null);
 $('#gOn').addEventListener('change',e=>{lf.guard.on=e.target.checked;render()});
 $('#gEvery').addEventListener('input',e=>{const n=parseInt(e.target.value,10);if(n>=1&&n<=60){lf.guard.every=n;render()}});
-$('#gStart').addEventListener('change',e=>{lf.guard.start=e.target.value;render()});
+$('#gStart').addEventListener('change',e=>{if(e.target.value){lf.guard.start=e.target.value;render()}});
+$('#gSet').onclick=()=>{lf.guard.start=sel;undoSnap=null;render();$('#tUndo').hidden=true;$('#tMsg').textContent='Guardias ajustadas: el '+pd(sel).toLocaleDateString('es-MX',{day:'numeric',month:'long'})+' es día de guardia';$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,4000)};
 $('#sCol').addEventListener('click',e=>{const x=e.target.closest('button');if(x){lf.col=x.dataset.c;render()}});
 
 // Vista de movimientos: filtros, clasificación rápida, edición
