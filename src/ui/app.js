@@ -20,7 +20,7 @@ const REP={none:'',w:'cada semana','2w':'cada 2 semanas',m:'cada mes'};
 const UIKEY='fincal.ui';
 
 let S=state;
-let lf={q:'',type:'',cat:'',acc:'',sort:'da',per:'mes',from:'',to:''};
+let lf={q:'',type:'',cat:'',acc:'',sort:'da',per:'mes',from:'',to:'',col:'acc'};
 try{Object.assign(lf,JSON.parse(localStorage.getItem(UIKEY))||{})}catch{}
 function save(){store.save(S);try{localStorage.setItem(UIKEY,JSON.stringify(lf))}catch{}}
 const now=new Date(),TODAY=ymd(now);
@@ -73,17 +73,26 @@ function renderCal(){
  S.mov.forEach(m=>occ(m,from,to).forEach(d=>(by[d]??=[]).push(m)));
  monthMin=null;
  $('#grid').style.setProperty('--wk',weeks);
+ // Mapa de calor: neto del día (ingresos − gastos de las cuentas marcadas), relativo al día más intenso del mes.
+ const heat=lf.col==='type',net={};let hmax=0;
+ $('#grid').classList.toggle('bytype',heat);
+ if(heat)days.forEach(d=>{if(d.getMonth()!==mo)return;const ds=ymd(d);let n=0;
+  (by[ds]||[]).forEach(m=>{if(!V.has(m.acc))return;if(m.type==='in')n+=m.amount;else if(m.type==='out')n-=m.amount});
+  net[ds]=n;hmax=Math.max(hmax,Math.abs(n))});
+ const hcls=ds=>{const n=net[ds];if(!heat||!n||!hmax)return '';
+  return `${n>0?' hin':' hout'}" style="--h:${Math.round(8+30*Math.sqrt(Math.abs(n)/hmax))}%`};
  $('#grid').innerHTML=days.map(d=>{
   const ds=ymd(d),L=(by[ds]||[]);L.forEach(m=>effect(m,b));
   const t=total(b,V),inM=d.getMonth()===mo;
   if(inM&&ds>=TODAY&&(!monthMin||t<monthMin.t))monthMin={t,ds};
   const sh=L.filter(m=>shows(m,V)).sort((p,q)=>ord[p.type]-ord[q.type]);
   const max=sh.length>3?2:3;
-  return `<div class="cell${inM?'':' dim'}${ds===TODAY?' today':''}${ds===sel?' sel':''}" data-d="${ds}" tabindex="0" role="button" aria-label="${esc(d.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'}))}, saldo ${f0(t)}"><span class="n">${d.getDate()}</span>${sh.slice(0,max).map(m=>chip(m,ds)).join('')}${sh.length>max?`<span class="more">${sh.length-max} más</span>`:''}<span class="bal${t<0?' neg':''}"><span class="f">${f0(t)}</span><span class="s">${t<0?'−':''}${fk(t)}</span></span></div>`;
+  return `<div class="cell${inM?'':' dim'}${ds===TODAY?' today':''}${ds===sel?' sel':''}${hcls(ds)}" data-d="${ds}" tabindex="0" role="button" aria-label="${esc(d.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'}))}, saldo ${f0(t)}"><span class="n">${d.getDate()}</span>${sh.slice(0,max).map(m=>chip(m,ds)).join('')}${sh.length>max?`<span class="more">${sh.length-max} más</span>`:''}<span class="bal${t<0?' neg':''}"><span class="f">${f0(t)}</span><span class="s">${t<0?'−':''}${fk(t)}</span></span></div>`;
  }).join('');
 }
 
 function renderSide(){
+ document.querySelectorAll('#sCol button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===(lf.col||'acc')));$('#sColL').hidden=lf.col!=='type';
  const b=balAt(TODAY),V=vis(),t=total(b,V);
  $('#sTot').textContent=fm(t);$('#sTot').className='big'+(t<0?' neg':'');
  const ar=S.acc.filter(a=>a.arch);
@@ -245,6 +254,7 @@ $('#new').onclick=()=>openMov(null,null,sel);
 $('#accs').addEventListener('change',e=>{const a=accBy(e.target.dataset.on);if(a){a.on=e.target.checked;render()}});
 $('#accs').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)openAcc(b.dataset.edit)});
 $('#addAcc').onclick=()=>openAcc(null);
+$('#sCol').addEventListener('click',e=>{const x=e.target.closest('button');if(x){lf.col=x.dataset.c;render()}});
 
 // Vista de movimientos: filtros, clasificación rápida, edición
 $('#lPer').addEventListener('change',e=>{const[a,b]=listRange();lf.per=e.target.value;if(lf.per==='custom'){lf.from=a;lf.to=b}render()});

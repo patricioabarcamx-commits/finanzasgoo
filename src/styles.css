@@ -197,3 +197,14 @@ input[type=checkbox]{min-height:0;width:auto}
 #fSug li b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fSug li span{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fSug li[aria-selected=true],#fSug li:hover{background:var(--sel)}
+
+/* Colores por tipo y mapa de calor */
+#sCol{margin-bottom:6px}.seg.sm button{min-height:34px;font-size:13px;padding:0 10px}
+#sColL{margin-bottom:12px}
+#grid.bytype .chip{--in:#188038;--out:#d93025;--gr:#5f6368}
+#grid.bytype .chip.in{background:var(--in)}
+#grid.bytype .chip.out{background:var(--out)}
+#grid.bytype .chip.tr{background:var(--gr)}
+#grid.bytype .chip.adj{background:repeating-linear-gradient(135deg,var(--gr) 0 6px,#80868b 6px 12px)}
+#grid.bytype .cell.hin:not(.sel){background:color-mix(in srgb,#34a853 var(--h),transparent)}
+#grid.bytype .cell.hout:not(.sel){background:color-mix(in srgb,#ea4335 var(--h),transparent)}
